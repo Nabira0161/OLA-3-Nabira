@@ -7,7 +7,7 @@
 #   Trin 18: prognose for 2026K4 (forbruget er ikke udgivet endnu)   -> SVAR 1.4
 #   Trin 18b: validering: forudsig 2026K3 og sammenlign med det faktiske tal
 #   Trin 18c: kontrol: samme prognose med kun 4. kvartaler
-#   Trin 19: Graf 2
+#   Trin 19: Figur 3
 # ===============================================================
 
 library(dplyr)
@@ -64,20 +64,20 @@ predict(model_k4, newdata = ny, interval = "prediction")   # bud på 2026K4 med 
 # >>> Tæt på hovedmodellens 0,79 % -> begge siger svag positiv vækst. Hovedmodellen beholdes (107 obs. mod 26)
 
 
-# 19. GRAF 2: FAKTISK VÆKST, MODELLEN OG PROGNOSEN
+# 19. FIGUR 3: FAKTISK VÆKST, MODELLEN OG PROGNOSEN
 
 reg_data$model <- fitted(model_valgt)                        # modellens værdier for de kendte kvartaler
 reg_data$x     <- reg_data$aar + (reg_data$kvartal - 1) / 4   # kvartal som tal på x-aksen, fx 2026K3 = 2026,5
 
-ny_graf <- cbind(ny %>% select(aar, kvartal), prognose) %>%
+ny_figur <- cbind(ny %>% select(aar, kvartal), prognose) %>%
   mutate(x = aar + (kvartal - 1) / 4)
 
-graf2 <- ggplot(reg_data, aes(x = x)) +
+figur3 <- ggplot(reg_data, aes(x = x)) +
   geom_hline(yintercept = 0, color = "grey70") +
   geom_line(aes(y = vaekst, color = "Faktisk vækst"), linewidth = 0.6) +
   geom_line(aes(y = model, color = "Modellen"), linewidth = 0.6) +
-  geom_errorbar(data = ny_graf, aes(ymin = lwr, ymax = upr), width = 0.3, color = "#1f9bd1") +
-  geom_point(data = ny_graf, aes(y = fit), color = "#1f9bd1", size = 2) +
+  geom_errorbar(data = ny_figur, aes(ymin = lwr, ymax = upr), width = 0.3, color = "#1f9bd1") +
+  geom_point(data = ny_figur, aes(y = fit), color = "#1f9bd1", size = 2) +
   scale_color_manual(values = c("Faktisk vækst" = "grey40", "Modellen" = "#1f9bd1")) +
   scale_x_continuous(breaks = seq(2000, 2026, 2)) +
   labs(title = "Indikatoren følger forbrugets udsving, men rammer ikke de største chok",
@@ -90,5 +90,5 @@ graf2 <- ggplot(reg_data, aes(x = x)) +
         plot.caption = element_text(size = 11),
         legend.position = "bottom")
 
-graf2
-ggsave("graf2_ola3.png", graf2, width = 12, height = 7, dpi = 200, bg = "white")
+figur3
+ggsave("figur3_ola3.png", figur3, width = 12, height = 7, dpi = 200, bg = "white")

@@ -4,7 +4,7 @@
 # ===============================================================
 # OVERBLIK
 #   Trin 14: tæl hvor tit hvert spørgsmål er med i top 100           -> SVAR 1.3
-#   Trin 15: Graf 1
+#   Trin 15: Figur 2
 #   Trin 16: vores valgte indikator (HER skiftes X, hvis eksaminator beder om det)
 #   Trin 16b: kan F9 undværes?
 # ===============================================================
@@ -37,9 +37,9 @@ hyppighed %>% group_by(type) %>% summarise(i_alt = sum(antal))
 # >>> SVAR 1.3: mikro 362 gange, makro 225 gange
 
 
-# 15. GRAF 1: SPØRGSMÅL I TOP 100
+# 15. FIGUR 2: SPØRGSMÅL I TOP 100
 
-graf1 <- ggplot(hyppighed, aes(x = reorder(spm, -antal), y = antal, fill = type)) +
+figur2 <- ggplot(hyppighed, aes(x = reorder(spm, -antal), y = antal, fill = type)) +
   geom_col(width = 0.7) +
   geom_text(aes(label = antal), vjust = -0.5, size = 4) +
   scale_fill_manual(values = c(Mikro = "#1f9bd1", Makro = "grey60")) +
@@ -52,13 +52,13 @@ graf1 <- ggplot(hyppighed, aes(x = reorder(spm, -antal), y = antal, fill = type)
         plot.subtitle = element_text(size = 13, margin = margin(b = 25)),
         plot.caption = element_text(size = 11))
 
-graf1
-ggsave("graf1_ola3.png", graf1, width = 12, height = 7, dpi = 200, bg = "white")
+figur2
+ggsave("figur2_ola3.png", figur2, width = 12, height = 7, dpi = 200, bg = "white")
 
 
 # 16. VORES VALGTE INDIKATOR
 
-# nr. 1 uden F13: næsten samme R² med et spørgsmål mindre og bedst i stabilitetstesten (opgave 4)
+# nr. 1 uden F13: kun 0,2 procentpoint lavere R² med et spørgsmål mindre -> den enkleste vælges
 valgt <- c("F4", "F7", "F9", "F10", "F12")     # >>> EKSAMEN: skift X her. valgt bruges i 1.4 og 1.5
 
 which(resultat$spm == paste(valgt, collapse = ", "))  # placering med de nye data

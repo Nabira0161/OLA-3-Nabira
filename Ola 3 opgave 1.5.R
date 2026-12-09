@@ -4,7 +4,7 @@
 # ===============================================================
 # OVERBLIK
 #   Trin 20: find kombinationer med KUN mikrospørgsmål (63 stk.)     -> SVAR 1.5
-#   Trin 21: Graf 3 samler svarene fra 1.2 og 1.5 i samme figur
+#   Trin 21: Figur 1 samler svarene fra 1.2 og 1.5 i samme figur
 #
 # Mikro = husholdningens egen økonomi og køb: F2, F3, F9, F10, F12, F13
 # ===============================================================
@@ -32,7 +32,7 @@ head(resultat_mikro, 5)                    # de 5 bedste mikroindikatorer
 # >>> Nr. 2 er F10 + F13 med 40,2 % (nr. 293): flere mikrospørgsmål gør det ikke bedre
 
 
-# 21. GRAF 3: R² FOR DE VIGTIGSTE INDIKATORER
+# 21. FIGUR 1: R² FOR DE VIGTIGSTE INDIKATORER
 
 # R² for de fem indikatorer
 r2_bedste <- resultat$r2[1]
@@ -42,7 +42,7 @@ r2_mikro  <- resultat_mikro$r2[1]
 r2_di     <- resultat$r2[resultat$spm == "F2, F4, F9, F10"]
 r2_dst    <- resultat$r2[resultat$spm == "F2, F3, F4, F5, F9"]
 
-graf_data <- data.frame(
+figur1_data <- data.frame(
   indikator = c(paste0("Bedste (", resultat$spm[1], ")"),
                 paste0("Valgt (", valgt_tekst, ")"),
                 paste0("Bedste mikro (", resultat_mikro$spm[1], ")"),
@@ -51,10 +51,10 @@ graf_data <- data.frame(
   r2 = c(r2_bedste, r2_valgt, r2_mikro, r2_di, r2_dst) * 100
 )
 
-graf_data$r2_afrundet <- round(graf_data$r2, 1)
-graf_data$label <- paste0(format(graf_data$r2_afrundet, decimal.mark = ","), " %")   # fx "50,1 %"
+figur1_data$r2_afrundet <- round(figur1_data$r2, 1)
+figur1_data$label <- paste0(format(figur1_data$r2_afrundet, decimal.mark = ","), " %")   # fx "50,1 %"
 
-graf3 <- ggplot(graf_data, aes(x = reorder(indikator, r2), y = r2)) +
+figur1 <- ggplot(figur1_data, aes(x = reorder(indikator, r2), y = r2)) +
   geom_col(fill = c("#1f9bd1", "#1f9bd1", "#9ecae1", "grey60", "grey60"), width = 0.7) +
   geom_text(aes(label = label), hjust = -0.15, size = 4) +
   coord_flip() +
@@ -69,5 +69,5 @@ graf3 <- ggplot(graf_data, aes(x = reorder(indikator, r2), y = r2)) +
         plot.subtitle = element_text(size = 13, margin = margin(b = 25)),
         plot.caption = element_text(size = 11))
 
-graf3
-ggsave("graf3_ola3.png", graf3, width = 12, height = 6, dpi = 200, bg = "white")
+figur1
+ggsave("figur1_ola3.png", figur1, width = 12, height = 6, dpi = 200, bg = "white")
