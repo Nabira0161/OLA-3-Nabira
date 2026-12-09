@@ -311,6 +311,7 @@ for (i in 1:nrow(rmse4)) {
 rmse4
 # >>> SVAR: min indikator 2,02 | streng test 2,13 | DI 2,35 | DST 2,56 | gennemsnit af fortiden 2,69
 # >>> Min indikator har 25 % mindre fejl end gennemsnittet. Den strenge test har 21 % mindre
+# >>> EKSAMEN: min indikator er valgt ud fra hele perioden, så 2,02 er lidt for pænt. Den strenge test undgår det
 # >>> Den strenge test vælger oftest F2, F3, F4, F7, F9, F10, F12 (45 af 67 gange). F7, F4, F9 og F10 er med næsten hver gang
 
 
@@ -344,4 +345,3 @@ figur10 <- ggplot(figur10_data, aes(x = reorder(navn, -rmse), y = rmse)) +
 
 figur10
 ggsave("figur10_ola3.png", figur10, width = 12, height = 6, dpi = 200, bg = "white")
-
