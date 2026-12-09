@@ -4,7 +4,7 @@
 # ===============================================================
 # OVERBLIK
 #   Trin 28: vægte i 1. komponent (kvadrerede loadings)              -> SVAR 2.2
-#   Trin 29: Graf 5
+#   Trin 29: Figur 5
 #   Trin 30: ekstra: PLS, hvor forbruget bruges, når vægtene laves
 #
 # Loading = hvor meget et spørgsmål bidrager til komponenten
@@ -37,11 +37,11 @@ vaegt_tabel %>% group_by(type) %>% summarise(i_alt = sum(vaegt))
 # >>> F7 vejer kun 0,05 % og har modsat fortegn af de andre. Alle andre ligger mellem 6 og 14 %
 
 
-# 29. GRAF 5: VÆGTE I 1. KOMPONENT
+# 29. FIGUR 5: VÆGTE I 1. KOMPONENT
 
 top3 <- vaegt_tabel$spm[1:3]
 
-graf5 <- ggplot(vaegt_tabel, aes(x = reorder(spm, -vaegt), y = vaegt, fill = type)) +
+figur5 <- ggplot(vaegt_tabel, aes(x = reorder(spm, -vaegt), y = vaegt, fill = type)) +
   geom_col(width = 0.7) +
   geom_hline(yintercept = 100 / 11, linetype = "dashed", color = "grey30") +    # lige vægt = 9,1 %
   annotate("text", x = 11, y = 100 / 11 + 0.8, label = "Lige vægt 9,1 %", hjust = 1, size = 4) +
@@ -55,8 +55,8 @@ graf5 <- ggplot(vaegt_tabel, aes(x = reorder(spm, -vaegt), y = vaegt, fill = typ
         plot.subtitle = element_text(size = 13, margin = margin(b = 25)),
         plot.caption = element_text(size = 11))
 
-graf5
-ggsave("graf5_ola3.png", graf5, width = 12, height = 7, dpi = 200, bg = "white")
+figur5
+ggsave("figur5_ola3.png", figur5, width = 12, height = 7, dpi = 200, bg = "white")
 
 
 # 30. EKSTRA: PLS – VÆGTENE LAVES MED FORBRUGET

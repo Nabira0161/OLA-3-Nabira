@@ -6,7 +6,7 @@
 #   Trin 31: PCA-indikator = vægtet sum af spørgsmålene (vægte fra 2.2)
 #   Trin 32: forudsig 2026K3, som om vi ikke kendte den                -> SVAR 2.3
 #   Trin 33: hvorfor er resultatet underligt? Se spørgsmålene i 2026K3
-#   Trin 34: Graf 6
+#   Trin 34: Figur 6
 #
 # Opgaven blev stillet, før 2026K3 var udgivet. Nu kender vi den faktiske vækst (1,81 %),
 # så vi kan se, hvor godt PCA-vægtene rammer
@@ -82,9 +82,9 @@ forklar
 #   4. Kvadrerede loadings mister fortegnet
 
 
-# 34. GRAF 6: PROGNOSER FOR 2026K3 MOD DEN FAKTISKE VÆKST
+# 34. FIGUR 6: PROGNOSER FOR 2026K3 MOD DEN FAKTISKE VÆKST
 
-graf6_data <- data.frame(
+figur6_data <- data.frame(
   model = c("PCA-indikator", "Vores indikator (opgave 1)"),
   fit   = c(pca_prognose[1, "fit"], vores_prognose[1, "fit"]),
   lwr   = c(pca_prognose[1, "lwr"], vores_prognose[1, "lwr"]),
@@ -93,7 +93,7 @@ graf6_data <- data.frame(
 
 faktisk_tekst <- paste0("Faktisk: ", format(round(test$vaekst, 2), decimal.mark = ","), " %")
 
-graf6 <- ggplot(graf6_data, aes(x = fit, y = model)) +
+figur6 <- ggplot(figur6_data, aes(x = fit, y = model)) +
   geom_vline(xintercept = 0, color = "grey70") +
   geom_vline(xintercept = test$vaekst, linetype = "dashed", color = "grey30") +   # faktisk vækst
   geom_errorbar(aes(xmin = lwr, xmax = upr), width = 0.15, color = "#1f9bd1") +
@@ -108,6 +108,5 @@ graf6 <- ggplot(graf6_data, aes(x = fit, y = model)) +
         plot.subtitle = element_text(size = 13, margin = margin(b = 25)),
         plot.caption = element_text(size = 11))
 
-graf6
-ggsave("graf6_ola3.png", graf6, width = 12, height = 5, dpi = 200, bg = "white")
-
+figur6
+ggsave("figur6_ola3.png", figur6, width = 12, height = 5, dpi = 200, bg = "white")

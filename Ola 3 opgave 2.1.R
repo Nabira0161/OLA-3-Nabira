@@ -8,7 +8,7 @@
 #   Trin 24: korrelation mellem spørgsmålene (multikollinearitet)
 #   Trin 25: PCA-regression med pcr()                                 -> SVAR 2.1
 #   Trin 26: R² for Y med 1 til 11 komponenter
-#   Trin 27: Graf 4
+#   Trin 27: Figur 4
 #
 # PCA vs. PCR (vigtigt til eksamen)
 #   PCA = laver komponenter KUN ud fra spørgsmålene (X). Forbruget bruges ikke
@@ -104,14 +104,14 @@ summary(multi)$r.squared * 100
 # >>>       -> det, der varierer mest i spørgsmålene, er ikke det samme som det, der forklarer forbruget
 
 
-# 27. GRAF 4: HVAD FORKLARER KOMPONENTERNE AF X OG Y?
+# 27. FIGUR 4: HVAD FORKLARER KOMPONENTERNE AF X OG Y?
 
-graf4_data <- rbind(
+figur4_data <- rbind(
   data.frame(komponent = komp$komponent, maal = "Spørgsmålene (X)", pct = komp$x_forklaret),
   data.frame(komponent = komp$komponent, maal = "Forbruget (Y)",    pct = komp$r2_alene)
 )
 
-graf4 <- ggplot(graf4_data, aes(x = factor(komponent), y = pct, fill = maal)) +
+figur4 <- ggplot(figur4_data, aes(x = factor(komponent), y = pct, fill = maal)) +
   geom_col(position = "dodge", width = 0.7) +
   scale_fill_manual(values = c("Spørgsmålene (X)" = "grey60", "Forbruget (Y)" = "#1f9bd1")) +
   labs(title = paste0("1. komponent samler ", round(komp$x_forklaret[1]),
@@ -125,6 +125,5 @@ graf4 <- ggplot(graf4_data, aes(x = factor(komponent), y = pct, fill = maal)) +
         plot.caption = element_text(size = 11),
         legend.position = "bottom")
 
-graf4
-ggsave("graf4_ola3.png", graf4, width = 12, height = 7, dpi = 200, bg = "white")
-
+figur4
+ggsave("figur4_ola3.png", figur4, width = 12, height = 7, dpi = 200, bg = "white")
