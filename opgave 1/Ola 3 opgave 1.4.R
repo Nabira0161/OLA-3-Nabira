@@ -1,94 +1,120 @@
-# OLA3 – Opgave 1.4: Forudsigelse
-# Kør OLA3_opgave1_1.R til OLA3_opgave1_3.R først, så data og resultater ligger i R
 
-# ===============================================================
-# OVERBLIK
-#   Trin 17: simpel regression med den valgte indikator
-#   Trin 18: prognose for 2026K4 (forbruget er ikke udgivet endnu)   -> SVAR 1.4
-#   Trin 18b: validering: forudsig 2026K3 og sammenlign med det faktiske tal
-#   Trin 18c: kontrol: samme prognose med kun 4. kvartaler
-#   Trin 19: Figur 3
-# ===============================================================
+# OLA3 - OPGAVE 1.4
+# Formål: Forudsig den årlige realvækst i forbruget.
+# Kør opgave 1.1, 1.2 og 1.3 først.
 
-library(dplyr)
-library(ggplot2)
+library(tidyverse)
 
-# 17. SIMPEL REGRESSION MED DEN VALGTE INDIKATOR
 
-data$indikator     <- rowMeans(data[, valgt])
-reg_data$indikator <- rowMeans(reg_data[, valgt])
+# 1. BEREGN VORES VALGTE INDIKATOR
+
+# Gennemsnittet af F4, F7, F9, F10 og F12.
+
+reg_data$indikator <- rowMeans(
+  reg_data %>% select(all_of(valgt))
+)
+
+head(reg_data)
+
+
+# 2. SIMPEL LINEÆR REGRESSION
 
 model_valgt <- lm(vaekst ~ indikator, data = reg_data)
+
 summary(model_valgt)
-# >>> SVAR: vaekst = 0,373 + 0,267 * indikator, R² = 0,501, hældningen signifikant (p < 0,001)
-# 1 point højere indikator -> i gennemsnit 0,27 procentpoint højere realvækst
 
 
-# 18. FORUDSIG KVARTALER UDEN FORBRUG ENDNU
+# 3. FIND KVARTALER UDEN FORBRUGSTAL
 
-# ny = kvartaler hvor FORV1 findes, men forbruget ikke er udgivet endnu (2026K4)
-ny <- data %>% filter(is.na(vaekst))
+# Kvartaler med forbrugertillid, men uden forbrugstal.
+
+ny <- anti_join(forv1_kvt, reg_data,
+                by = c("aar", "kvartal"))
+
+# Beregn indikatoren for det nye kvartal.
+
+ny$indikator <- rowMeans(
+  ny %>% select(all_of(valgt))
+)
+
 ny %>% select(aar, kvartal, indikator)
 
-prognose <- predict(model_valgt, newdata = ny, interval = "prediction")
-cbind(ny %>% select(aar, kvartal), round(prognose, 2))
-# interval = "prediction" -> 95 %-interval for et nyt kvartal (fit = bud, lwr/upr = grænser)
-# >>> SVAR 1.4: 2026K4 = 0,79 % (-3,09 til 4,66). Bygger kun på oktober og november
+
+# 4. FORUDSIG FORBRUGET I 2026K4
+
+# predict() beregner prognosen og et 95 % prædiktionsinterval.
+
+prognose <- predict(model_valgt,
+                    newdata = ny,
+                    interval = "prediction")
+
+cbind(ny %>% select(aar, kvartal),
+      round(prognose, 2))
 
 
-# 18b. VALIDERING: FORUDSIG SIDSTE KENDTE KVARTAL (2026K3), SOM OM VI IKKE KENDTE DET
+# 5. KONTROLLER ANTAL MÅNEDER I 2026K4
 
-traen <- reg_data %>% filter(!(aar == 2026 & kvartal == 3))   # alle kvartaler undtagen 2026K3
-test  <- reg_data %>% filter(aar == 2026 & kvartal == 3)      # kun 2026K3
+# Kvartalet bygger kun på oktober og november.
 
-model_traen <- lm(vaekst ~ indikator, data = traen)
-
-predict(model_traen, newdata = test, interval = "prediction")  # modellens bud
-test$vaekst                                                     # faktisk vækst
-# >>> SVAR: modellen siger 1,15 % (-2,74 til 5,04), faktisk 2026K3 = 1,81 % -> inden for intervallet, 0,66 procentpoint for lavt
-# OBS: kombinationen er valgt med 2026K3 med, så testen er ikke helt ren
+forv1_lang %>%
+  filter(aar == 2026, kvartal == 4) %>%
+  select(aar, kvartal, maaneder) %>%
+  distinct()
 
 
-# 18c. KONTROL: MODEL MED KUN 4. KVARTALER
-# HVORFOR: giver det et andet bud på K4, hvis modellen kun laves på tidligere 4. kvartaler?
-# Y er allerede K4 mod K4 året før og sæsonkorrigeret, så hovedmodellen bruger alle kvartaler
+# 6. EVALUER VORES TIDLIGERE PROGNOSE FOR 2026K3
 
-kun_k4 <- reg_data %>% filter(kvartal == 4)
-nrow(kun_k4)                                # antal 4. kvartaler (færre data end 107)
+# Prognosen fra vores oprindelige rapport.
+
+tidligere_prognose <- 1.15
+
+# Det faktiske offentliggjorte forbrugstal.
+
+faktisk <- reg_data %>%
+  filter(aar == 2026, kvartal == 3) %>%
+  pull(vaekst)
+
+tidligere_prognose
+faktisk
+
+# Beregn prognosefejlen i procentpoint.
+
+prognosefejl <- faktisk - tidligere_prognose
+
+round(prognosefejl, 2)
+
+
+# 7. UNDERSØG EN MODEL MED KUN FJERDE KVARTALER
+
+# Behold kun fjerde kvartaler fra de historiske data.
+
+kun_k4 <- reg_data %>%
+  filter(kvartal == 4)
+
+nrow(kun_k4)
+
+# Lav regression med kun fjerde kvartaler.
 
 model_k4 <- lm(vaekst ~ indikator, data = kun_k4)
-summary(model_k4)$r.squared                 # R² kun for K4
 
-predict(model_k4, newdata = ny, interval = "prediction")   # bud på 2026K4 med kun K4-data
-# >>> SVAR: 26 kvartaler, R² = 68 %, 2026K4 = 1,04 % (-2,68 til 4,75)
-# >>> Tæt på hovedmodellens 0,79 % -> begge siger svag positiv vækst. Hovedmodellen beholdes (107 obs. mod 26)
+summary(model_k4)$r.squared
 
 
-# 19. FIGUR 3: FAKTISK VÆKST, MODELLEN OG PROGNOSEN
+# 8. FORUDSIG 2026K4 MED K4-MODELLEN
 
-reg_data$model <- fitted(model_valgt)                        # modellens værdier for de kendte kvartaler
-reg_data$x     <- reg_data$aar + (reg_data$kvartal - 1) / 4   # kvartal som tal på x-aksen, fx 2026K3 = 2026,5
+prognose_k4 <- predict(model_k4,
+                       newdata = ny,
+                       interval = "prediction")
 
-ny_figur <- cbind(ny %>% select(aar, kvartal), prognose) %>%
-  mutate(x = aar + (kvartal - 1) / 4)
+prognose_k4
 
-figur3 <- ggplot(reg_data, aes(x = x)) +
-  geom_hline(yintercept = 0, color = "grey70") +
-  geom_line(aes(y = vaekst, color = "Faktisk vækst"), linewidth = 0.6) +
-  geom_line(aes(y = model, color = "Modellen"), linewidth = 0.6) +
-  geom_errorbar(data = ny_figur, aes(ymin = lwr, ymax = upr), width = 0.3, color = "#1f9bd1") +
-  geom_point(data = ny_figur, aes(y = fit), color = "#1f9bd1", size = 2) +
-  scale_color_manual(values = c("Faktisk vækst" = "grey40", "Modellen" = "#1f9bd1")) +
-  scale_x_continuous(breaks = seq(2000, 2026, 2)) +
-  labs(title = "Indikatoren følger forbrugets udsving, men rammer ikke de største chok",
-       subtitle = "Årlig realvækst i husholdningernes forbrug og modellens værdier. Punkt = prognose med 95 %-interval",
-       x = "Årstal", y = "Årlig realvækst (%)", color = NULL,
-       caption = "Kilde: Danmarks Statistik (FORV1 og NKN1) og egne beregninger") +
-  theme_minimal(base_size = 12) +
-  theme(plot.title = element_text(face = "bold", size = 17, margin = margin(b = 10)),
-        plot.subtitle = element_text(size = 13, margin = margin(b = 25)),
-        plot.caption = element_text(size = 11),
-        legend.position = "bottom")
 
-figur3
-ggsave("figur3_ola3.png", figur3, width = 12, height = 7, dpi = 200, bg = "white")
+# 9. SAMMENLIGN DE TO MODELLER
+
+# Hovedmodellen med alle kvartaler.
+
+prognose
+
+# Modellen med kun fjerde kvartaler.
+
+prognose_k4
