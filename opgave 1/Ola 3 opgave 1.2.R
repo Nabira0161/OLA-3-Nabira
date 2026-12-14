@@ -1,57 +1,214 @@
-# OLA3 – Opgave 1.2: R² for alle kombinationer
-# Kør OLA3_opgave1_1.R først, så data og kombinationer ligger i R
 
-# ===============================================================
-# OVERBLIK
-#   Trin 11: en regression pr. kombination og gem R²                 -> SVAR 1.2
-#   Trin 12: find DI, DST og F10 alene i resultatet
-#   Trin 13: samme periode som DI's artikel (2000K1-2016K2)
-#
-# VIGTIGT OBJEKT
-#   resultat = alle 2047 kombinationer sorteret efter R² (række 1 = bedste)
-# ===============================================================
+# OLA3 - OPGAVE 1.2
+# Formål: Find kombinationen med den højeste forklaringsgrad.
+# Kør opgave 1.1 først.
 
-library(dplyr)
-library(ggplot2)
+library(dkstat)
+library(tidyverse)
 
-# 11. EN REGRESSION PR. KOMBINATION
-# For hver kombination: gennemsnit af spørgsmålene = X -> regression vaekst ~ X -> gem R²
-# R² = andel af variationen i Y (væksten), som modellen forklarer. Ikke niveauet af forbruget
 
+# 1. HENT METADATA
+
+nkn1_meta <- dst_meta(table = "NKN1", lang = "da")
+
+nkn1_meta$variables           # Se tabellens variable
+nkn1_meta$values$TRANSAKT     # Se forbrugskategorier
+nkn1_meta$values$PRISENHED    # Se prisenheder
+nkn1_meta$values[["SÆSON"]]   # Se sæsonkorrigering
+
+
+# 2. HENT FORBRUGSDATA
+
+# Vælg husholdningernes forbrug.
+# Faste priser korrigerer for prisudviklingen.
+# Sæsonkorrigering reducerer sæsonudsving.
+# "*" betyder alle tilgængelige perioder.
+
+nkn1_query <- list(
+  TRANSAKT = "P.31 Husholdningernes forbrugsudgifter",
+  PRISENHED = "2020-priser, kædede værdier, (mia. kr.)",
+  `SÆSON` = "Sæsonkorrigeret",
+  Tid = "*"
+)
+
+forbrug <- dst_get_data(
+  table = "NKN1",
+  query = nkn1_query,
+  lang = "da",
+  parse_dst_tid = FALSE
+)
+
+
+# 3. UNDERSØG DATA
+
+head(forbrug)              # Første 6 rækker
+str(forbrug)               # Struktur og datatyper
+dim(forbrug)               # Antal rækker og kolonner
+
+sum(is.na(forbrug$value))  # Antal manglende værdier
+sum(duplicated(forbrug))   # Antal dubletter
+
+
+# 4. KLARGØR FORBRUGSDATA
+
+# Forbrugsdata er allerede kvartalsvise, fx 2000K1.
+# substr() udtrækker år og kvartal.
+# as.numeric() omdanner tekst til tal.
+# arrange() sorterer data kronologisk.
+
+forbrug <- forbrug %>%
+  mutate(
+    aar = as.numeric(substr(TID, 1, 4)),
+    kvartal = as.numeric(substr(TID, 6, 6))
+  ) %>%
+  arrange(aar, kvartal)
+
+head(forbrug)
+
+
+# 5. BEREGN DEN ÅRLIGE VÆKST
+
+# lag(value, 4) finder forbruget fire kvartaler tilbage.
+# Vi sammenligner med samme kvartal året før.
+# Gang med 100 for at få væksten i procent.
+
+forbrug <- forbrug %>%
+  mutate(
+    vaekst = (value / lag(value, 4) - 1) * 100
+  )
+
+head(forbrug)
+
+# De første fire kvartaler får NA,
+# da vi ikke har observationer fra året før.
+
+
+# 6. MERGE FORBRUG OG FORBRUGERTILLID
+
+# Behold kun de kolonner, vi skal bruge.
+forbrug <- forbrug %>%
+  select(aar, kvartal, vaekst)
+
+# inner_join() beholder kvartaler fra begge datasæt.
+# År og kvartal fungerer som vores nøgler.
+
+reg_data <- inner_join(
+  forv1_kvt,
+  forbrug,
+  by = c("aar", "kvartal")
+) %>%
+  filter(!is.na(vaekst))
+
+# Kontroller det samlede datasæt.
+head(reg_data)
+dim(reg_data)
+
+sum(is.na(reg_data))
+sum(duplicated(reg_data))
+
+
+# 7. REGRESSION FOR ALLE 2047 KOMBINATIONER
+
+# Opret en tom dataframe til resultaterne.
 resultat <- data.frame()
 
+# Loopet gennemgår alle 2047 kombinationer.
+
 for (i in 1:length(kombinationer)) {
-  spm       <- kombinationer[[i]]
-  indikator <- rowMeans(reg_data[, spm])              # gennemsnit = lige vægte
-  model     <- summary(lm(reg_data$vaekst ~ indikator))
-  resultat  <- rbind(resultat, data.frame(spm   = paste(spm, collapse = ", "),
-                                          antal = length(spm),
-                                          r2    = model$r.squared))
+  
+  # Hent spørgsmålene i den aktuelle kombination.
+  spm <- kombinationer[[i]]
+  
+  # select(all_of(spm)) vælger de relevante spørgsmål.
+  # rowMeans() beregner gennemsnittet pr. kvartal.
+  indikator <- rowMeans(reg_data %>% select(all_of(spm)))
+  
+  # Lav en lineær regression.
+  # Y = forbrugsvækst, X = indikator.
+  model <- lm(reg_data$vaekst ~ indikator)
+  
+  # Gem kombinationens navn, antal spørgsmål og R².
+  # bind_rows() tilføjer resultatet som en ny række.
+  
+  resultat <- bind_rows(
+    resultat,
+    data.frame(
+      spm = paste(spm, collapse = ", "),
+      antal = length(spm),
+      r2 = summary(model)$r.squared
+    )
+  )
+  
 }
 
-resultat <- resultat %>% arrange(desc(r2))
-head(resultat, 10)                         # de 10 bedste
-# >>> SVAR 1.2: bedste = F4, F7, F9, F10, F12, F13 med R² = 50,3 %
+
+# 8. FIND DE BEDSTE KOMBINATIONER
+
+# desc() sorterer fra højeste til laveste R².
+# row_number() giver hver kombination en placering.
+
+resultat <- resultat %>%
+  arrange(desc(r2)) %>%
+  mutate(placering = row_number())
+
+head(resultat, 10)  # Vis de 10 bedste
+dim(resultat)       # Skal indeholde 2047 rækker
 
 
-# 12. SAMMENLIGN MED DI, DST OG F10 ALENE
+# 9. SAMMENLIGN MED DI OG DST
+
+# Definer de indikatorer, vi vil sammenligne.
+
+bedste <- resultat$spm[1]
+
+di <- "F2, F4, F9, F10"
+
+dst <- "F2, F3, F4, F5, F9"
+
+vores <- "F4, F7, F9, F10, F12"
+
+# %in% vælger de ønskede kombinationer.
+# Gang R² med 100 for at få procent.
+# round() afrunder til én decimal.
 
 sammenlign <- resultat %>%
-  mutate(placering = row_number()) %>%
-  filter(spm %in% c(resultat$spm[1], "F10", "F2, F4, F9, F10", "F2, F3, F4, F5, F9")) %>%
+  filter(spm %in% c(bedste, di, dst, vores, "F10")) %>%
   mutate(r2 = round(r2 * 100, 1))
 
-sammenlign                                 # bedste, F10 alene, DI og DST
-# >>> SVAR 1.2: DI 37,2 % (nr. 554), DST 25,5 % (nr. 1521), F10 alene 43,9 % (nr. 126)
+sammenlign
 
 
-# 13. DI'S EGEN PERIODE (2000K1–2016K2) SOM I ARTIKLEN
-# HVORFOR: DI valgte deres spørgsmål på data til 2016K2. Er de stadig bedst i den periode?
+# 10. UNDERSØG DI'S OPRINDELIGE PERIODE
 
-p16 <- reg_data %>% filter(aar < 2016 | (aar == 2016 & kvartal <= 2))
+# DI's artikel anvender perioden 2000K1-2016K2.
+# Vi undersøger, hvem der er bedst i samme periode.
+# | betyder eller, & betyder og.
 
-p16$vores <- rowMeans(p16[, c("F4", "F7", "F9", "F10", "F12")])  # vores valgte indikator
+p16 <- reg_data %>%
+  filter(aar < 2016 | (aar == 2016 & kvartal <= 2))
 
-summary(lm(vaekst ~ DI, data = p16))$r.squared      # DI
-summary(lm(vaekst ~ vores, data = p16))$r.squared   # vores
-# >>> SVAR: DI 44,5 % og vores 42,0 % -> DI er bedst før 2016 (artiklen: DI 54 %, DST 42 %)
+# Beregn indikatorerne som almindelige gennemsnit.
+# Alle spørgsmål vægtes ligeligt.
+
+p16 <- p16 %>%
+  mutate(
+    DI = (F2 + F4 + F9 + F10) / 4,
+    vores = (F4 + F7 + F9 + F10 + F12) / 5
+  )
+
+head(p16)
+
+
+# 11. REGRESSION I DI'S PERIODE
+
+# Lav en regression for hver indikator.
+
+model_di <- lm(vaekst ~ DI, data = p16)
+
+model_vores <- lm(vaekst ~ vores, data = p16)
+
+# Vis forklaringsgraderne i procent.
+
+summary(model_di)$r.squared * 100
+
+summary(model_vores)$r.squared * 100
