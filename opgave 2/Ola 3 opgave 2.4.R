@@ -1,50 +1,93 @@
-# OLA3 – Opgave 2.4: DI's forudsigelse for 2016
-# Kør OLA3_opgave1_1.R først (dkstat og dplyr skal være indlæst)
 
-# ===============================================================
-# OVERBLIK
-#   Trin 35: hent forbruget igen, nu som niveau (mia. kr.) og ikke vækst
-#   Trin 36: faktisk realvækst i hele 2016 mod hele 2015                -> SVAR 2.4
-#
-# DI forventede "lidt over 2 pct." realvækst i privatforbruget i 2016 (Baum 2016, s. 1)
-# OBS: DI brugte privatforbruget i 2015-priser. Tallene er revideret siden
-# ===============================================================
+# OLA3 - OPGAVE 2.4: DI'S FORUDSIGELSE FOR 2016
+# Kør de tidligere opgaver først.
 
 library(dkstat)
-library(dplyr)
+library(tidyverse)
 
 
-# 35. HENT FORBRUGET SOM NIVEAU
+# 1. UNDERSØG METADATA
 
-nkn1 <- dst_get_data("NKN1", TRANSAKT = "*", PRISENHED = "*", SÆSON = "*", Tid = "*")
-names(nkn1) <- c("transakt", "prisenhed", "saeson", "tid", "vaerdi")
+nkn1_meta <- dst_meta(table = "NKN1", lang = "da")
+
+nkn1_meta$values$TRANSAKT
+nkn1_meta$values$PRISENHED
+nkn1_meta$values[["SÆSON"]]
+
+
+# 2. HENT FORBRUGSDATA FOR 2015 OG 2016
+
+nkn1_query <- list(
+  TRANSAKT = c(
+    "P.31 Husholdningernes forbrugsudgifter",
+    "P.31 Privatforbrug"
+  ),
+  PRISENHED = "2020-priser, kædede værdier, (mia. kr.)",
+  `SÆSON` = "Sæsonkorrigeret",
+  Tid = c(
+    "2015K1", "2015K2", "2015K3", "2015K4",
+    "2016K1", "2016K2", "2016K3", "2016K4"
+  )
+)
+
+nkn1 <- dst_get_data(
+  table = "NKN1",
+  query = nkn1_query,
+  lang = "da",
+  parse_dst_tid = FALSE
+)
+
+head(nkn1)
+dim(nkn1)
+
+sum(is.na(nkn1$value))
+sum(duplicated(nkn1))
+
+
+# 3. OPRET ÅRSTAL
 
 nkn1 <- nkn1 %>%
-  filter(transakt  %in% c("P31S14D P.31 Husholdningernes forbrugsudgifter",
-                          "P31S1MD P.31 Privatforbrug"),               # DI brugte privatforbruget
-         prisenhed == "LKV_M 2020-priser, kædede værdier, (mia. kr.)",
-         saeson    == "Y Sæsonkorrigeret") %>%
-  mutate(aar = as.numeric(substr(tid, 1, 4)))
+  mutate(aar = as.numeric(substr(TID, 1, 4)))
+
+head(nkn1)
 
 
-# 36. FAKTISK REALVÆKST I 2016
+# 4. BEREGN DET SAMLEDE ÅRLIGE FORBRUG
 
 aarsforbrug <- nkn1 %>%
-  filter(aar %in% c(2015, 2016)) %>%
-  group_by(transakt, aar) %>%
-  summarise(forbrug = sum(vaerdi), .groups = "drop")     # summen af de 4 kvartaler = hele året
+  group_by(TRANSAKT, aar) %>%
+  summarise(
+    forbrug = sum(value),
+    kvartaler = n(),
+    .groups = "drop"
+  )
 
 aarsforbrug
 
+
+# 5. BEREGN REALVÆKSTEN I 2016
+
 vaekst_2016 <- aarsforbrug %>%
-  group_by(transakt) %>%
-  summarise(vaekst = (forbrug[aar == 2016] / forbrug[aar == 2015] - 1) * 100)
+  group_by(TRANSAKT) %>%
+  arrange(aar) %>%
+  mutate(vaekst = (forbrug / lag(forbrug) - 1) * 100) %>%
+  filter(aar == 2016) %>%
+  ungroup()
 
-vaekst_2016                                 # realvækst i 2016 for husholdningerne og privatforbruget
+vaekst_2016
 
-# Krydstjek: gennemsnit af de 4 kvartalers årlige vækst i 2016 (fra opgave 1)
-reg_data %>% filter(aar == 2016) %>% summarise(gns_vaekst = mean(vaekst))
 
-# >>> SVAR 2.4: DI forventede lidt over 2 %. Faktisk blev det 3,32 % (husholdninger) og 3,28 % (privatforbrug)
-# >>> Krydstjek: gennemsnit af kvartalerne = 3,33 %. DI undervurderede væksten med ca. 1,3 procentpoint
+# 6. SAMMENLIGN MED DI'S FORUDSIGELSE
+
+# DI forventede lidt over 2 %.
+
+vaekst_2016 %>%
+  select(TRANSAKT, vaekst)
+
+
+# 7. KRYDSTJEK MED OPGAVE 1
+
+reg_data %>%
+  filter(aar == 2016) %>%
+  summarise(gns_vaekst = mean(vaekst))
 
