@@ -1,76 +1,121 @@
-# OLA3 – Opgave 1.3: Hvilke spørgsmål er vigtigst?
-# Kør OLA3_opgave1_1.R til OLA3_opgave1_2.R først, så data og resultater ligger i R
 
-# ===============================================================
-# OVERBLIK
-#   Trin 14: tæl hvor tit hvert spørgsmål er med i top 100           -> SVAR 1.3
-#   Trin 15: Figur 2
-#   Trin 16: vores valgte indikator (HER skiftes X, hvis eksaminator beder om det)
-#   Trin 16b: kan F9 undværes?
-# ===============================================================
+# OLA3 - OPGAVE 1.3
+# Formål: Undersøg hvilke spørgsmål der går igen i top 100.
+# Kør opgave 1.1 og 1.2 først.
 
-library(dplyr)
-library(ggplot2)
+library(tidyverse)
 
-# 14. HVOR TIT ER HVERT SPØRGSMÅL MED I TOP 100?
-# HVORFOR: et spørgsmål, der går igen i mange gode kombinationer, er mere sikkert end et enkelt bedste resultat
-# Ydre løkke = hvert spørgsmål, indre løkke = de 100 bedste kombinationer
 
-hyppighed <- data.frame(spm = spm_navne, antal = 0)
+# 1. VÆLG DE 100 BEDSTE KOMBINATIONER
 
-for (j in 1:length(spm_navne)) {
-  for (i in 1:100) {
-    med <- strsplit(resultat$spm[i], ", ")[[1]]       # spørgsmålene i kombination nr. i
-    if (spm_navne[j] %in% med) {
-      hyppighed$antal[j] <- hyppighed$antal[j] + 1     # tæl 1 op, hvis spørgsmålet er med
-    }
-  }
+# Resultat er allerede sorteret efter højeste R².
+
+top100 <- head(resultat, 100)
+
+head(top100)
+dim(top100)
+
+
+# 2. OPDEL SPØRGSMÅLENE I MIKRO OG MAKRO
+
+# Mikro handler om husholdningens egen økonomi.
+# Makro handler om samfundsøkonomien.
+
+mikro <- c("F2", "F3", "F9", "F10", "F12", "F13")
+
+makro <- c("F4", "F5", "F6", "F7", "F8")
+
+
+# 3. OPDEL KOMBINATIONERNE
+
+# separate_rows() giver hvert spørgsmål sin egen række.
+
+top100_lang <- top100 %>%
+  separate_rows(spm, sep = ", ")
+
+head(top100_lang)
+
+
+# 4. TÆL HVOR OFTE HVERT SPØRGSMÅL INDGÅR
+
+# Opret en dataframe med alle 11 spørgsmål.
+# Alle spørgsmål starter med antal = 0.
+
+hyppighed <- data.frame(
+  spm = spm_navne,
+  antal = 0
+)
+
+# Loopet gennemgår hvert spørgsmål.
+# sum() tæller antallet af forekomster.
+
+for (i in 1:length(spm_navne)) {
+  
+  hyppighed$antal[i] <- sum(top100_lang$spm == spm_navne[i])
+  
 }
+
+# Kategoriser spørgsmålene og sorter efter hyppighed.
 
 hyppighed <- hyppighed %>%
   mutate(type = ifelse(spm %in% mikro, "Mikro", "Makro")) %>%
   arrange(desc(antal))
 
 hyppighed
-hyppighed %>% group_by(type) %>% summarise(i_alt = sum(antal))
-# >>> SVAR 1.3: F7 100, F4 80, F12 73, F10 70, F9 63. F5 og F6 er aldrig med
-# >>> SVAR 1.3: mikro 362 gange, makro 225 gange
 
 
-# 15. FIGUR 2: SPØRGSMÅL I TOP 100
+# 5. SAMMENLIGN MIKRO OG MAKRO
 
-figur2 <- ggplot(hyppighed, aes(x = reorder(spm, -antal), y = antal, fill = type)) +
-  geom_col(width = 0.7) +
-  geom_text(aes(label = antal), vjust = -0.5, size = 4) +
-  scale_fill_manual(values = c(Mikro = "#1f9bd1", Makro = "grey60")) +
-  labs(title = paste(hyppighed$spm[1], "går igen i flest af de 100 bedste kombinationer"),
-       subtitle = "Antal gange hvert spørgsmål indgår i de 100 kombinationer med højest R²",
-       x = "Spørgsmål", y = "Antal i top 100", fill = NULL,
-       caption = "Kilde: Danmarks Statistik (FORV1 og NKN1) og egne beregninger") +
-  theme_minimal(base_size = 12) +
-  theme(plot.title = element_text(face = "bold", size = 17, margin = margin(b = 10)),
-        plot.subtitle = element_text(size = 13, margin = margin(b = 25)),
-        plot.caption = element_text(size = 11))
+# Beregn antal forekomster og procentfordelingen.
 
-figur2
-ggsave("figur2_ola3.png", figur2, width = 12, height = 7, dpi = 200, bg = "white")
+fordeling <- hyppighed %>%
+  group_by(type) %>%
+  summarise(i_alt = sum(antal)) %>%
+  mutate(procent = round(i_alt / sum(i_alt) * 100, 1))
+
+fordeling
 
 
-# 16. VORES VALGTE INDIKATOR
+# 6. FIND DE FEM BEDSTE KOMBINATIONER
 
-# nr. 1 uden F13: kun 0,2 procentpoint lavere R² med et spørgsmål mindre -> den enkleste vælges
-valgt <- c("F4", "F7", "F9", "F10", "F12")     # >>> EKSAMEN: skift X her. valgt bruges i 1.4 og 1.5
+top5 <- head(resultat, 5)
 
-which(resultat$spm == paste(valgt, collapse = ", "))  # placering med de nye data
-resultat %>% filter(spm == paste(valgt, collapse = ", "))
-# >>> SVAR 1.3: nr. 2 med R² = 50,1 % (kun 0,2 procentpoint under den bedste)
+top5
 
 
-# 16b. KAN F9 UNDVÆRES? (F9 og F10 handler begge om større køb)
+# 7. VORES VALGTE INDIKATOR
 
-cor(reg_data$F9, reg_data$F10)             # hvor ens er de to spørgsmål?
+# Vi vælger fem spørgsmål frem for seks,
+# da forskellen i forklaringsgrad er meget lille.
+
+valgt <- c("F4", "F7", "F9", "F10", "F12")
+
+# Saml spørgsmålene til én tekst.
+
+valgt_tekst <- paste(valgt, collapse = ", ")
+
+# Sammenlign den bedste og vores valgte indikator.
 
 resultat %>%
-  mutate(placering = row_number()) %>%
-  filter(spm %in% c("F4, F7, F9, F10, F12", "F4, F7, F10, F12"))   # med og uden F9
-# >>> SVAR: F9 og F10 korrelation 0,71. Uden F9: R² 48,1 % og nr. 15 (med F9: 50,1 % og nr. 2) -> F9 beholdes
+  filter(spm %in% c(bedste, valgt_tekst)) %>%
+  mutate(r2 = round(r2 * 100, 1))
+
+
+# 8. UNDERSØG KORRELATIONEN MELLEM F9 OG F10
+
+# Begge spørgsmål handler om større køb.
+# cor() måler den lineære sammenhæng.
+
+cor(reg_data$F9, reg_data$F10)
+
+
+# 9. KAN F9 UNDVÆRES?
+
+# Sammenlign vores indikator med og uden F9.
+
+uden_F9 <- "F4, F7, F10, F12"
+
+resultat %>%
+  filter(spm %in% c(valgt_tekst, uden_F9)) %>%
+  mutate(r2 = round(r2 * 100, 1))
+
